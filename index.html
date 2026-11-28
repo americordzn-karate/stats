@@ -423,6 +423,40 @@ function itemsConceptos(lista){
     .map(x => ({ nombre: x.nombre, monto: Math.round(x.monto * 100) / 100,
                  color: COLOR_CONCEPTO[sinAcentos(x.nombre)] || COLOR_CONCEPTO_EXTRA[extra++ % COLOR_CONCEPTO_EXTRA.length] }));
 }
+function graficaFin(anios){
+  const mapa = {}; let min = null, max = null;
+  anios.forEach(y => y.meses.forEach(m => { const k = y.anio * 12 + (m.mes - 1); mapa[k] = m; min = min === null ? k : Math.min(min, k); max = max === null ? k : Math.max(max, k); }));
+  if(min === null) return "";
+  const pts = [];
+  for(let k = min; k <= max; k++) pts.push({ k, anio: Math.floor(k / 12), mes: k % 12, ing: mapa[k] ? mapa[k].ingreso : 0, gas: mapa[k] ? mapa[k].gasto : 0 });
+  const MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+  const W = 700, H = 300, L = 58, R = 14, T = 14, B = 52;
+  const tope = Math.max(1, ...pts.map(p => Math.max(p.ing, p.gas)));
+  const pot = Math.pow(10, Math.floor(Math.log10(tope)));
+  const paso = [0.1, 0.2, 0.25, 0.5, 1, 2].map(f => f * pot).find(v => v * 5 >= tope) || pot * 2;
+  const ymax = paso * 5;
+  const x = i => pts.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
+  const y = v => T + (H - T - B) * (1 - v / ymax);
+  let ejes = "";
+  for(let t = 0; t <= 5; t++){
+    const v = paso * t;
+    ejes += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2a32"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" font-size="10" fill="#9a9aa6">${dineroCorto(v)}</text>`;
+  }
+  const linea = (campo, color) => `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" points="${pts.map((p, i) => x(i).toFixed(1) + "," + y(p[campo]).toFixed(1)).join(" ")}"/>`
+    + pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p[campo]).toFixed(1)}" r="2.8" fill="${color}"><title>${MES3[p.mes]} ${p.anio}: ${dineroCorto(p[campo])}</title></circle>`).join("");
+  const meses = pts.map((p, i) => `<text x="${x(i).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="9" fill="#9a9aa6">${MES3[p.mes]}</text>`).join("");
+  let anioTxt = "", sep = "";
+  const grupos = {};
+  pts.forEach((p, i) => { (grupos[p.anio] || (grupos[p.anio] = [])).push(i); });
+  Object.keys(grupos).forEach((a, gi) => {
+    const idx = grupos[a], x1 = x(idx[0]), x2 = x(idx[idx.length - 1]);
+    anioTxt += `<text x="${((x1 + x2) / 2).toFixed(1)}" y="${H - B + 34}" text-anchor="middle" font-size="12" font-weight="700" fill="#e8e8ee">${a}</text>`;
+    if(gi > 0) sep += `<line x1="${(x1 - (W - L - R) / (2 * Math.max(1, pts.length - 1))).toFixed(1)}" x2="${(x1 - (W - L - R) / (2 * Math.max(1, pts.length - 1))).toFixed(1)}" y1="${T}" y2="${H - B + 40}" stroke="#3a3a44" stroke-dasharray="3 3"/>`;
+  });
+  return `<div class="seccion"><div class="subt">Ingresos y gastos por mes</div>
+    <div class="leyenda" style="display:flex;gap:16px;margin:0 0 6px"><div><i style="background:${C_AMARILLO}"></i>Ingresos</div><div><i style="background:${C_ROJO}"></i>Gastos</div></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Ingresos y gastos por mes">${ejes}${sep}${linea("gas", C_ROJO)}${linea("ing", C_AMARILLO)}${meses}${anioTxt}</svg></div>`;
+}
 function finPartes(d){
   const tablas = d.anios.length ? d.anios.map(y => `<div class="seccion"><div class="subt">${y.anio}</div>
       <div class="tabla-scroll"><table>
@@ -444,7 +478,7 @@ function finPartes(d){
       <span class="val dinero">${dinero(m.monto)}</span></div>`).join("");
 
   const nota = `<div class="nota">% = (ingreso − gasto) ÷ ingreso. Verde: el ingreso supera al gasto; rojo: el gasto supera al ingreso. No se consideran pagos de $0 ni cancelados.${d.aviso ? " Aviso: " + esc(d.aviso) : ""}</div>`;
-  return { meses: tablas + nota,
+  return { meses: graficaFin(d.anios) + tablas + nota,
     metodos: `<div class="seccion">${circular}</div>
        <div class="seccion"><div class="subt">Dinero recibido por método de pago</div>${barras || `<div class="nota">Sin registros.</div>`}</div>`,
     categorias: donaMonto(itemsConceptos(d.conceptos || []), "recibido"),
