@@ -308,7 +308,7 @@ function alMostrar(){
     ];
     cuerpo = donaGen(partes, d.clases, "índice", d.indice.toFixed(1) + "%");
   }
-  const extra = d && d.adicionales ? `<div class="nota">Además registró <a href="#" class="enlace-det" style="color:${C_AMARILLO}" onclick="alDetalle('adicional');return false">${d.adicionales} asistencia${d.adicionales === 1 ? "" : "s"}</a> en días sin clase de su grupo (no entran al índice).</div>` : "";
+  const extra = d && d.adicionales ? `<div class="nota">Además registró <a href="#" class="enlace-det" style="color:${C_AMARILLO}" onclick="alDetalle('adicional');return false">${d.adicionales} asistencia${d.adicionales === 1 ? "" : "s"}</a> fuera de sus días asignados (no entran al índice).</div>` : "";
   cont.innerHTML = cab + `<div style="margin:8px 0">${chips}</div>` + cuerpo + extra
     + `<div class="nota">Índice = (asistió a su horario + asistió en otro horario) ÷ clases de su grupo en el periodo. Cada clase de su grupo en la que no asistió ese día cuenta como falta, a partir de su primera asistencia registrada.</div>`;
 }
