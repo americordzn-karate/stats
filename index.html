@@ -69,6 +69,13 @@
   .subt + .persona, .subt + .barra{ margin-top:0; }
   .seccion + .seccion{ margin-top:16px; padding-top:14px; border-top:1px solid var(--borde); }
   .col .bar.amarillo, .relleno{ background:#f5c518; }
+  .enlace-det{ color:inherit; text-decoration:underline; cursor:pointer; }
+  .modal-fondo{ position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:50; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .modal-caja{ background:#16161b; border:1px solid var(--borde); border-radius:12px; padding:16px; width:100%; max-width:460px; max-height:80vh; overflow:auto; }
+  .modal-cab{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; }
+  .tabla-det{ width:100%; border-collapse:collapse; font-size:.85rem; }
+  .tabla-det th, .tabla-det td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--borde); }
+  .tabla-det th{ position:sticky; top:0; background:#16161b; color:var(--suave); font-weight:600; }
   .pchip{ background:#1e1e24; color:var(--suave); border:1px solid var(--borde); border-radius:16px; padding:5px 12px; font-size:.78rem; cursor:pointer; font-family:inherit; }
   .pchip.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:600; }
   .buscador{ position:relative; margin-bottom:10px; }
@@ -256,6 +263,25 @@ function alElegir(id){
   alMostrar();
 }
 function alPeriodo(p){ AL_PER = p; alMostrar(); }
+function alDetalle(k){
+  const a = AL_SEL; if(!a || !a.detalle) return;
+  const per = AL_DATOS.periodos.filter(p => p.clave === AL_PER)[0];
+  const pref = per ? per.prefijo : "";
+  const lista = (a.detalle[k] || []).filter(r => !pref || r[0].substring(0, 7) === pref)
+    .sort((x, y) => (x[0] + x[1]) < (y[0] + y[1]) ? -1 : 1);
+  const titulo = { propio:"Asistió a su horario", otro:"Asistió en otro horario", falta:"Faltó" }[k];
+  const fmtF = f => f.split("-").reverse().join("/");
+  const filas = lista.map(r => `<tr><td>${esc(fmtF(r[0]))}${r[1] ? " " + esc(r[1]) : ""}</td><td>${esc(r[2])}</td></tr>`).join("");
+  const ant = document.getElementById("alModal"); if(ant) ant.remove();
+  const m = document.createElement("div");
+  m.id = "alModal"; m.className = "modal-fondo";
+  m.onclick = e => { if(e.target === m) m.remove(); };
+  m.innerHTML = `<div class="modal-caja"><div class="modal-cab"><b>${esc(a.nombre)} · ${titulo}</b>
+      <button type="button" class="pchip" onclick="document.getElementById('alModal').remove()">Cerrar</button></div>
+    <div class="nota" style="margin:2px 0 8px">${esc(per ? per.nombre : "")} · ${lista.length} registro${lista.length === 1 ? "" : "s"}${k === "falta" ? " · fecha de la clase y dojo de su grupo" : ""}</div>
+    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Fecha y hora</th><th>Dojo</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}</div>`;
+  document.body.appendChild(m);
+}
 function alMostrar(){
   const cont = $("alResultado");
   const a = AL_SEL;
@@ -271,10 +297,11 @@ function alMostrar(){
   if(!d || d.clases === 0){
     cuerpo = `<div class="nota" style="margin-top:12px">Su grupo no tuvo clases en este periodo.</div>`;
   } else {
+    const enl = (k, t, n) => `<a href="#" class="enlace-det" onclick="alDetalle('${k}');return false">${t}: ${n}</a>`;
     const partes = [
-      { valor:d.propio, color:C_VERDE,    texto:`Asistió a su horario: ${d.propio}` },
-      { valor:d.otro,   color:C_AMARILLO, texto:`Asistió en otro horario: ${d.otro}` },
-      { valor:d.falta,  color:C_ROJO,     texto:`Faltó: ${d.falta}` }
+      { valor:d.propio, color:C_VERDE,    texto:enl("propio", "Asistió a su horario", d.propio), html:true },
+      { valor:d.otro,   color:C_AMARILLO, texto:enl("otro", "Asistió en otro horario", d.otro), html:true },
+      { valor:d.falta,  color:C_ROJO,     texto:enl("falta", "Faltó", d.falta), html:true }
     ];
     cuerpo = donaGen(partes, d.clases, "índice", d.indice.toFixed(1) + "%");
   }
@@ -346,7 +373,7 @@ function donaGen(partes, total, etiqueta, centro){
     acumulado += largo;
     return el;
   }).join("") : `<circle cx="60" cy="60" r="${R}" fill="none" stroke="#3a3a44" stroke-width="16"/>`;
-  const leyenda = partes.map(p => `<div><i style="background:${p.color}"></i>${esc(p.texto)}</div>`).join("");
+  const leyenda = partes.map(p => `<div><i style="background:${p.color}"></i>${p.html ? p.texto : esc(p.texto)}</div>`).join("");
   return `<div class="dona-caja">
     <svg class="dona" viewBox="0 0 120 120" role="img" aria-label="${esc(etiqueta)}">
       ${arcos}
