@@ -88,6 +88,10 @@
   .tabs-prin{ grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid var(--borde); padding-bottom:12px; }
   .tab-prin{ background:#1e1e24; color:var(--suave); border:1px solid var(--borde); border-radius:8px; padding:9px 18px; font-size:.82rem; letter-spacing:.1em; cursor:pointer; font-family:inherit; }
   .tab-prin.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:700; }
+  .modal-caja .tabla-det{ font-size:.78rem; }
+  .modal-caja .tabla-det th, .modal-caja .tabla-det td{ padding:5px 4px; }
+  .foto.clic{ cursor:pointer; }
+  .tabla-det td.c, .tabla-det th.c{ text-align:center; }
   .pestanas{ display:flex; gap:8px; margin-bottom:14px; }
   .pestana{ background:#1e1e24; color:var(--suave); border:1px solid var(--borde); border-radius:8px; padding:7px 14px; font-size:.85rem; cursor:pointer; font-family:inherit; }
   .pestana.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:600; }
@@ -206,9 +210,9 @@ function rangoHora(h){ return hora12(h) + " – " + hora12((h + 1) % 24); }
 function iniciales(n){ return String(n).split(/\s+/).filter(Boolean).slice(0,2).map(p => p[0]).join("").toUpperCase(); }
 function unir(lista){ return lista.length < 2 ? (lista[0] || "") : lista.slice(0,-1).join(", ") + " y " + lista[lista.length-1]; }
 
-function persona(a, detalleHTML, conFoto, chica){
+function persona(a, detalleHTML, conFoto, chica, hist){
   const foto = conFoto
-    ? `<div class="foto${chica ? " mini" : ""}" data-foto="${esc(a.id)}">${esc(iniciales(a.nombre))}</div>` : "";
+    ? `<div class="foto${chica ? " mini" : ""}${hist ? " clic" : ""}" data-foto="${esc(a.id)}"${hist ? ` data-hist="${hist}" data-hid="${esc(a.id)}"` : ""}>${esc(iniciales(a.nombre))}</div>` : "";
   return `<div class="persona">${foto}<div><div class="nombre">${esc(a.nombre)}</div>
           <div class="dato">${detalleHTML}</div></div></div>`;
 }
@@ -477,9 +481,9 @@ function tAsistencias(d){
   return bloqueAsistencias("En total", d)
        + (d.mes ? bloqueAsistencias("En el mes actual · " + d.mes.nombre, d.mes) : "");
 }
-function listaConFoto(d, unidad){
+function listaConFoto(d, unidad, hist){
   if(!d.alumnos.length) return `<div class="nota">Aún no hay registros.</div>`;
-  return d.alumnos.map(a => persona(a, `<b class="acento">${d.total}</b> ${unidad}`, true)).join("") + empate(d.alumnos.length);
+  return d.alumnos.map(a => persona(a, `<b class="acento">${d.total}</b> ${unidad}`, true, false, hist)).join("") + empate(d.alumnos.length);
 }
 // Nombre sin apellidos: se ignoran las últimas dos palabras (4 palabras -> 2 nombres; 3 -> 1)
 function nombreCorto(nombre){
@@ -488,13 +492,15 @@ function nombreCorto(nombre){
   return p.slice(0, p.length - 2).join(" ");
 }
 function rkItem(a, chica){
-  return `<div class="rk-item"><div class="foto${chica ? " mini" : ""}" data-foto="${esc(a.id)}">${esc(iniciales(a.nombre))}</div>
+  return `<div class="rk-item"><div class="foto${chica ? " mini" : ""} clic" data-foto="${esc(a.id)}" data-hist="dest" data-hid="${esc(a.id)}">${esc(iniciales(a.nombre))}</div>
           <div class="rk-nombre${chica ? " chico" : ""}">${esc(nombreCorto(a.nombre))}</div></div>`;
 }
 function rkFila(items, clase, chica){
   return `<div class="rk-fila ${clase}">${items.map(a => rkItem(a, chica)).join("")}</div>`;
 }
-function tDestacados(d){
+function tDestacados(d, mods){
+  HIST_EX = (mods && mods.historialExamenes) || null;
+  (d.ranking || []).forEach(a => { EX_NOMBRE[a.id] = a.nombre; });
   const r = d.ranking || [];
   if(!r.length) return `<div class="nota">Aún no hay registros.</div>`;
 
@@ -518,7 +524,32 @@ function tDestacados(d){
     return `<div class="rk-grupo"><div class="rk-num">${g.total}</div>${filas}</div>`;
   }).join("");
 }
-function tPerfectas(d){  return listaConFoto(d, d.total === 1 ? "asistencia perfecta" : "asistencias perfectas"); }
+function tPerfectas(d, mods){
+  HIST_EX = (mods && mods.historialExamenes) || null;
+  (d.alumnos || []).forEach(a => { EX_NOMBRE[a.id] = a.nombre; });
+  return listaConFoto(d, d.total === 1 ? "asistencia perfecta" : "asistencias perfectas", "perf");
+}
+let HIST_EX = null;
+function exHist(id, modo){
+  const a = (HIST_EX && HIST_EX.alumnos && HIST_EX.alumnos[id]) || [];
+  const dest = modo === "dest";
+  const filas = a.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td>
+      <td class="c">${dest ? (r[3] ? "🏅" : "") : (r[4] ? `<span style="color:${C_VERDE};font-weight:700">✔</span>` : "")}</td></tr>`).join("");
+  const ant = document.getElementById("alModal"); if(ant) ant.remove();
+  const m = document.createElement("div");
+  m.id = "alModal"; m.className = "modal-fondo";
+  m.onclick = e => { if(e.target === m) m.remove(); };
+  m.innerHTML = `<div class="modal-caja"><div class="modal-cab"><b>${esc(EX_NOMBRE[id] || "Historial de exámenes")}</b>
+      <button type="button" class="pchip" onclick="document.getElementById('alModal').remove()">Cerrar</button></div>
+    <div class="nota" style="margin:2px 0 8px">Historial de exámenes presentados · ${a.length} registro${a.length === 1 ? "" : "s"}</div>
+    ${a.length ? `<table class="tabla-det"><thead><tr><th>Fecha</th><th>Grado</th><th>Calif.</th><th class="c">${dest ? "Destacado" : "Asist. perfecta"}</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}</div>`;
+  document.body.appendChild(m);
+}
+const EX_NOMBRE = {};
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("[data-hist]");
+  if(el) exHist(el.dataset.hid, el.dataset.hist);
+});
 
 function tPagos(d){
   if(!d.anios.length) return `<div class="nota">Sin pagos registrados.</div>`;
@@ -637,6 +668,7 @@ async function cargarFotos(){
       if(r && r.success && r.foto){
         const img = document.createElement("img");
         img.className = caja.className; img.alt = "";
+        if(caja.dataset.hist){ img.dataset.hist = caja.dataset.hist; img.dataset.hid = caja.dataset.hid; }
         img.referrerPolicy = "no-referrer";
         img.src = r.foto;
         img.onerror = () => img.replaceWith(caja);       // si no carga, se queda con las iniciales
