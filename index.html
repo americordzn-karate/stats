@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Estadísticas | Senshi-Kan</title>
+<link rel="icon" type="image/x-icon" href="https://raw.githubusercontent.com/americordzn-karate/examenes/refs/heads/main/favicon.ico">
 <style>
   :root{
     --fondo:#0d0d0f; --panel:#16161a; --borde:#26262c; --texto:#ececf0; --suave:#9a9aa6;
@@ -269,7 +270,7 @@ function alDetalle(k){
   const pref = per ? per.prefijo : "";
   const lista = (a.detalle[k] || []).filter(r => !pref || r[0].substring(0, 7) === pref)
     .sort((x, y) => (x[0] + x[1]) < (y[0] + y[1]) ? -1 : 1);
-  const titulo = { propio:"Asistió a su horario", otro:"Asistió en otro horario", falta:"Faltó" }[k];
+  const titulo = { propio:"Asistió a su horario", otro:"Asistió en otro horario", falta:"Faltó", adicional:"Asistencias en días sin clase de su grupo" }[k];
   const fmtF = f => f.split("-").reverse().join("/");
   const filas = lista.map(r => `<tr><td>${esc(fmtF(r[0]))}${r[1] ? " " + esc(r[1]) : ""}</td><td>${esc(r[2])}</td></tr>`).join("");
   const ant = document.getElementById("alModal"); if(ant) ant.remove();
@@ -305,7 +306,7 @@ function alMostrar(){
     ];
     cuerpo = donaGen(partes, d.clases, "índice", d.indice.toFixed(1) + "%");
   }
-  const extra = d && d.adicionales ? `<div class="nota">Además registró ${d.adicionales} asistencia${d.adicionales === 1 ? "" : "s"} en días sin clase de su grupo (no entran al índice).</div>` : "";
+  const extra = d && d.adicionales ? `<div class="nota">Además registró <a href="#" class="enlace-det" style="color:${C_AMARILLO}" onclick="alDetalle('adicional');return false">${d.adicionales} asistencia${d.adicionales === 1 ? "" : "s"}</a> en días sin clase de su grupo (no entran al índice).</div>` : "";
   cont.innerHTML = cab + `<div style="margin:8px 0">${chips}</div>` + cuerpo + extra
     + `<div class="nota">Índice = (asistió a su horario + asistió en otro horario) ÷ clases de su grupo en el periodo. Cada clase de su grupo en la que no asistió ese día cuenta como falta, a partir de su primera asistencia registrada.</div>`;
 }
