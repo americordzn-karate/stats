@@ -85,6 +85,9 @@
   .sugerencias div{ padding:9px 12px; font-size:.9rem; cursor:pointer; background:#1a1a20; border-bottom:1px solid var(--borde); }
   .sugerencias div:last-child{ border-bottom:0; }
   .sugerencias div:hover{ background:#26262e; }
+  .tabs-prin{ grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid var(--borde); padding-bottom:12px; }
+  .tab-prin{ background:#1e1e24; color:var(--suave); border:1px solid var(--borde); border-radius:8px; padding:9px 18px; font-size:.82rem; letter-spacing:.1em; cursor:pointer; font-family:inherit; }
+  .tab-prin.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:700; }
   .pestanas{ display:flex; gap:8px; margin-bottom:14px; }
   .pestana{ background:#1e1e24; color:var(--suave); border:1px solid var(--borde); border-radius:8px; padding:7px 14px; font-size:.85rem; cursor:pointer; font-family:inherit; }
   .pestana.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:600; }
@@ -167,17 +170,31 @@ const API_URL = "https://script.google.com/macros/s/AKfycbwX5w8iiwkJVbGtpz-5f20U
    con la misma clave que registró en STATS_REGISTRO_ del script.
    ============================================================ */
 const TARJETAS = [
-  { clave:"ingresosPortal",       titulo:"Alumno con más ingresos al portal de retos", dibujar:tIngresos },
-  { clave:"horarioPortal",        titulo:"Horario con más ingresos al portal",         dibujar:tHorario },
-  { clave:"diaPortal",            titulo:"INGRESOS AL PORTAL POR DÍA",          dibujar:tDia },
-  { clave:"asistencias",          titulo:"Alumno con más asistencias",                 dibujar:tAsistencias },
-  { clave:"destacados",           titulo:"Exámenes destacados",                    dibujar:tDestacados },
-  { clave:"asistenciasPerfectas", titulo:"Más asistencias perfectas",                  dibujar:tPerfectas },
-  { clave:"examenes",            titulo:"Exámenes aplicados y evaluaciones",           dibujar:tExamenes, ancha:true },
-  { clave:"pagos",                titulo:"Pagos por año (por alumno)",                 dibujar:tPagos, ancha:true },
-  { clave:"finanzas",            titulo:"FINANZAS",                                   dibujar:tFinanzas, ancha:true },
-  { clave:"indiceGrupos",       titulo:"Índice de asistencia por grupo",              dibujar:tGrupos, ancha:true }
+  /* ASISTENCIA */
+  { tab:"ASISTENCIA",  clave:"indiceGrupos",         titulo:"Índice de asistencia por grupo",             dibujar:tGrupos, ancha:true },
+  { tab:"ASISTENCIA",  clave:"asistencias",          titulo:"Alumno con más asistencias",                 dibujar:tAsistencias },
+  /* RETOS */
+  { tab:"RETOS",       clave:"ingresosPortal",       titulo:"Alumno con más ingresos al portal de retos", dibujar:tIngresos },
+  { tab:"RETOS",       clave:"horarioPortal",        titulo:"Horario con más ingresos al portal",         dibujar:tHorario },
+  { tab:"RETOS",       clave:"diaPortal",            titulo:"INGRESOS AL PORTAL POR DÍA",                 dibujar:tDia },
+  /* EVALUACIONES */
+  { tab:"EVALUACIONES", clave:"examenes",            titulo:"Exámenes aplicados y evaluaciones",          dibujar:tExamenes, ancha:true },
+  { tab:"EVALUACIONES", clave:"destacados",          titulo:"Exámenes destacados",                        dibujar:tDestacados },
+  { tab:"EVALUACIONES", clave:"asistenciasPerfectas",titulo:"Más asistencias perfectas",                  dibujar:tPerfectas },
+  /* FINANZAS */
+  { tab:"FINANZAS",    clave:"pagos",                titulo:"Pagos por año (por alumno)",                 dibujar:tPagos, ancha:true },
+  { tab:"FINANZAS",    clave:"finanzas",             titulo:"Operaciones por método de pago",             dibujar:tFinMetodos },
+  { tab:"FINANZAS",    clave:"finanzas",             titulo:"Pagos recibidos por categoría",              dibujar:tFinCategorias },
+  { tab:"FINANZAS",    clave:"finanzas",             titulo:"Gastos por categoría",                       dibujar:tFinGastos },
+  { tab:"FINANZAS",    clave:"finanzas",             titulo:"Ingresos y gastos por mes",                  dibujar:tFinMeses, ancha:true }
 ];
+const TABS = ["ASISTENCIA", "RETOS", "EVALUACIONES", "FINANZAS"];
+let TAB_ACT = "ASISTENCIA";
+function tabPrincipal(n){
+  TAB_ACT = n;
+  document.querySelectorAll("#contenido .tab-prin").forEach(b => b.classList.toggle("activa", b.dataset.tab === n));
+  document.querySelectorAll("#contenido .tarjeta").forEach(x => x.style.display = x.dataset.tab === n ? "" : "none");
+}
 
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -402,7 +419,7 @@ function itemsConceptos(lista){
     .map(x => ({ nombre: x.nombre, monto: Math.round(x.monto * 100) / 100,
                  color: COLOR_CONCEPTO[sinAcentos(x.nombre)] || COLOR_CONCEPTO_EXTRA[extra++ % COLOR_CONCEPTO_EXTRA.length] }));
 }
-function tFinanzas(d){
+function finPartes(d){
   const tablas = d.anios.length ? d.anios.map(y => `<div class="seccion"><div class="subt">${y.anio}</div>
       <div class="tabla-scroll"><table>
         <thead><tr><th>Mes</th><th class="num">Ingreso</th><th class="num">Gasto</th><th class="num">%</th></tr></thead>
@@ -422,13 +439,17 @@ function tFinanzas(d){
       <div class="pista"><div class="relleno" style="width:${(m.monto / maxM * 100).toFixed(1)}%;background:${COLOR_METODO[m.nombre] || "#6b6b78"}"></div></div>
       <span class="val dinero">${dinero(m.monto)}</span></div>`).join("");
 
-  return tablas
-    + `<div class="seccion"><div class="subt">Operaciones por método de pago</div>${circular}</div>
-       <div class="seccion"><div class="subt">Dinero recibido por método de pago</div>${barras || `<div class="nota">Sin registros.</div>`}</div>
-       <div class="seccion"><div class="subt">Pagos recibidos por categoría</div>${donaMonto(itemsConceptos(d.conceptos || []), "recibido")}</div>
-       <div class="seccion"><div class="subt">Gastos por categoría</div>${donaMonto((d.gastosCat || []).map(g => ({ nombre: g.nombre, monto: g.monto, color: COLOR_GASTO[g.nombre] || C_GRIS })), "gastado")}</div>
-       <div class="nota">% = (ingreso − gasto) ÷ ingreso. Verde: el ingreso supera al gasto; rojo: el gasto supera al ingreso. No se consideran pagos de $0 ni cancelados.${d.aviso ? " Aviso: " + esc(d.aviso) : ""}</div>`;
+  const nota = `<div class="nota">% = (ingreso − gasto) ÷ ingreso. Verde: el ingreso supera al gasto; rojo: el gasto supera al ingreso. No se consideran pagos de $0 ni cancelados.${d.aviso ? " Aviso: " + esc(d.aviso) : ""}</div>`;
+  return { meses: tablas + nota,
+    metodos: `<div class="seccion">${circular}</div>
+       <div class="seccion"><div class="subt">Dinero recibido por método de pago</div>${barras || `<div class="nota">Sin registros.</div>`}</div>`,
+    categorias: donaMonto(itemsConceptos(d.conceptos || []), "recibido"),
+    gastos: donaMonto((d.gastosCat || []).map(g => ({ nombre: g.nombre, monto: g.monto, color: COLOR_GASTO[g.nombre] || C_GRIS })), "gastado") };
 }
+function tFinMeses(d){ return finPartes(d).meses; }
+function tFinMetodos(d){ return finPartes(d).metodos; }
+function tFinCategorias(d){ return finPartes(d).categorias; }
+function tFinGastos(d){ return finPartes(d).gastos; }
 function tHorario(d){
   if(!d.horas.length) return `<div class="nota">Sin registros.</div>`;
   return `<div class="grande">${d.horas.map(rangoHora).join("<br>")}</div>
@@ -628,13 +649,15 @@ async function cargarFotos(){
 
 function pintar(resp){
   $("generado").textContent = "Actualizado: " + resp.generado;
-  $("contenido").innerHTML = TARJETAS.map(t => {
+  const barraTabs = `<div class="tabs-prin">${TABS.map(n => `<button type="button" class="tab-prin" data-tab="${n}" onclick="tabPrincipal(this.dataset.tab)">${n}</button>`).join("")}</div>`;
+  $("contenido").innerHTML = barraTabs + TARJETAS.map(t => {
     let cuerpo;
     if(resp.errores && resp.errores[t.clave]) cuerpo = `<div class="error">No se pudo calcular: ${esc(resp.errores[t.clave])}</div>`;
     else if(!resp.modulos[t.clave]) cuerpo = `<div class="nota">Sin datos.</div>`;
     else cuerpo = t.dibujar(resp.modulos[t.clave], resp.modulos, resp.errores || {});
-    return `<section class="tarjeta${t.ancha ? " ancha" : ""}"><h3>${esc(t.titulo)}</h3>${cuerpo}</section>`;
+    return `<section class="tarjeta${t.ancha ? " ancha" : ""}" data-tab="${t.tab}"><h3>${esc(t.titulo)}</h3>${cuerpo}</section>`;
   }).join("");
+  tabPrincipal(TAB_ACT);
   cargarFotos();
 }
 
