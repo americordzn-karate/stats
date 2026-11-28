@@ -272,7 +272,9 @@ function alDetalle(k){
     .sort((x, y) => (x[0] + x[1]) < (y[0] + y[1]) ? -1 : 1);
   const titulo = { propio:"Asistió a su horario", otro:"Asistió en otro horario", falta:"Faltó", adicional:"Asistencias en días sin clase de su grupo" }[k];
   const fmtF = f => f.split("-").reverse().join("/");
-  const filas = lista.map(r => `<tr><td>${esc(fmtF(r[0]))}${r[1] ? " " + esc(r[1]) : ""}</td><td>${esc(r[2])}</td></tr>`).join("");
+  const DSEM = ["Dom.", "Lun.", "Mar.", "Mié.", "Jue.", "Vie.", "Sáb."];
+  const diaSem = f => { const q = f.split("-").map(Number); return DSEM[new Date(Date.UTC(q[0], q[1] - 1, q[2])).getUTCDay()]; };
+  const filas = lista.map(r => `<tr><td>${diaSem(r[0])}</td><td>${esc(fmtF(r[0]))}${r[1] ? " " + esc(r[1]) : ""}</td><td>${esc(r[2])}</td></tr>`).join("");
   const ant = document.getElementById("alModal"); if(ant) ant.remove();
   const m = document.createElement("div");
   m.id = "alModal"; m.className = "modal-fondo";
@@ -280,7 +282,7 @@ function alDetalle(k){
   m.innerHTML = `<div class="modal-caja"><div class="modal-cab"><b>${esc(a.nombre)} · ${titulo}</b>
       <button type="button" class="pchip" onclick="document.getElementById('alModal').remove()">Cerrar</button></div>
     <div class="nota" style="margin:2px 0 8px">${esc(per ? per.nombre : "")} · ${lista.length} registro${lista.length === 1 ? "" : "s"}${k === "falta" ? " · fecha de la clase y dojo de su grupo" : ""}</div>
-    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Fecha y hora</th><th>Dojo</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}</div>`;
+    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Día</th><th>Fecha y hora</th><th>Dojo</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}</div>`;
   document.body.appendChild(m);
 }
 function alMostrar(){
