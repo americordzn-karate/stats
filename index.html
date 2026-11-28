@@ -185,6 +185,7 @@ const TARJETAS = [
   { tab:"EVALUACIONES", clave:"examenes",            titulo:"Exámenes aplicados y evaluaciones",          dibujar:tExamenes, ancha:true },
   { tab:"EVALUACIONES", clave:"destacados",          titulo:"Exámenes destacados",                        dibujar:tDestacados },
   { tab:"EVALUACIONES", clave:"asistenciasPerfectas",titulo:"Más asistencias perfectas",                  dibujar:tPerfectas },
+  { tab:"EVALUACIONES", clave:"eventos",             titulo:"Eventos",                                    dibujar:tEventos, ancha:true },
   /* FINANZAS */
   { tab:"FINANZAS",    clave:"pagos",                titulo:"Pagos por año (por alumno)",                 dibujar:tPagos, ancha:true },
   { tab:"FINANZAS",    clave:"finanzas",             titulo:"Operaciones por método de pago",             dibujar:tFinMetodos },
@@ -488,6 +489,52 @@ function tFinMeses(d){ return finPartes(d).meses; }
 function tFinMetodos(d){ return finPartes(d).metodos; }
 function tFinCategorias(d){ return finPartes(d).categorias; }
 function tFinGastos(d){ return finPartes(d).gastos; }
+let EV_DATOS = null, EV_SEL = null;
+function evEmoji(t){
+  const x = alNorm(t);
+  const tabla = [["torneo","🏆"],["competencia","🏆"],["campeonato","🏆"],["copa","🏆"],["exhib","🎭"],["demostr","🎭"],["seminario","📚"],["curso","📚"],["clinica","📚"],["taller","📚"],
+    ["campamento","⛺"],["convivio","🎉"],["fiesta","🎉"],["posada","🎄"],["festival","🎊"],["viaje","🚌"],["examen","🥋"],["entrenamiento","💪"],["visita","🏫"],["reconoc","🎖️"],["nacional","🇲🇽"],["estatal","🏅"],["regional","🏅"]];
+  for(const [k, e] of tabla) if(x.indexOf(k) !== -1) return e;
+  return "📅";
+}
+function evBuscar(){
+  const q = alNorm($("evBus").value).trim(), caja = $("evSug");
+  if(!q){ caja.innerHTML = ""; return; }
+  const pal = q.split(/\s+/);
+  const res = EV_DATOS.alumnos.filter(a => { const n = alNorm(a.nombre); return pal.every(p => n.indexOf(p) !== -1); }).slice(0, 8);
+  caja.innerHTML = res.length
+    ? `<div class="sugerencias">${res.map(a => `<div data-id="${esc(a.id)}" onclick="evElegir(this.dataset.id)">${esc(a.nombre)}</div>`).join("")}</div>`
+    : `<div class="nota">Sin coincidencias.</div>`;
+}
+function evElegir(id){
+  EV_SEL = EV_DATOS.alumnos.filter(a => a.id === id)[0] || null;
+  $("evSug").innerHTML = "";
+  if(EV_SEL) $("evBus").value = EV_SEL.nombre;
+  evMostrar();
+}
+function evMostrar(){
+  const cont = $("evRes"), a = EV_SEL;
+  if(!a){ cont.innerHTML = ""; return; }
+  const porTipo = {}, orden = [];
+  a.eventos.forEach(e => { if(!porTipo[e[0]]){ porTipo[e[0]] = []; orden.push(e[0]); } porTipo[e[0]].push(e); });
+  cont.innerHTML = `<div style="margin:14px 0 4px"><b>${esc(a.nombre)}</b> <span class="nota">· ${a.eventos.length} evento${a.eventos.length === 1 ? "" : "s"}</span></div>`
+    + orden.map(t => `<div class="subt" style="margin-top:12px">${evEmoji(t)} ${esc(t)}</div>
+      <table class="tabla-det"><thead><tr><th>Fecha</th><th>Evento</th><th>Resultado</th><th>Puntos</th></tr></thead>
+      <tbody>${porTipo[t].map(e => `<tr><td>${esc(e[1])}</td><td>${esc(e[2])}</td><td>${esc(e[3])}</td><td>${esc(e[4])}</td></tr>`).join("")}</tbody></table>`).join("");
+}
+function tEventos(d){
+  EV_DATOS = d; EV_SEL = null;
+  const tiposCat = d.tipos.filter(t => t.cantidad > 0);
+  const fichas = tiposCat.length ? `<div style="display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 16px">${tiposCat.map(t =>
+    `<div style="flex:1 1 110px;min-width:100px;text-align:center;background:#1e1e24;border:1px solid var(--borde);border-radius:12px;padding:14px 8px">
+      <div style="font-size:2rem;line-height:1.1">${evEmoji(t.tipo)}</div>
+      <div style="font-weight:700;font-size:1.5rem;color:#f5c518">${t.cantidad}</div>
+      <div class="nota" style="margin:2px 0 0">${esc(t.tipo)}</div></div>`).join("")}</div>`
+    : `<div class="nota">Sin eventos registrados.</div>`;
+  return fichas + `<div class="subt">Historial de eventos por alumno</div>
+    <div class="buscador"><input type="text" id="evBus" placeholder="Buscar alumno por nombre…" autocomplete="off" oninput="evBuscar()"></div>
+    <div id="evSug"></div><div id="evRes"></div>`;
+}
 function tHorario(d){
   if(!d.horas.length) return `<div class="nota">Sin registros.</div>`;
   return `<div class="grande">${d.horas.map(rangoHora).join("<br>")}</div>
