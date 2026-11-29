@@ -184,7 +184,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbwX5w8iiwkJVbGtpz-5f20U
    ============================================================ */
 const TARJETAS = [
   /* ASISTENCIA */
-  { tab:"ASISTENCIA",  clave:"indiceGrupos",         titulo:"Índice de asistencia por grupo",             dibujar:tGrupos, ancha:true },
+  { tab:"ASISTENCIA",  clave:"indiceGrupos",         titulo:"Índice de asistencia",                       dibujar:tGrupos, ancha:true },
   { tab:"ASISTENCIA",  clave:"asistencias",          titulo:"Alumno con más asistencias",                 dibujar:tAsistencias },
   /* RETOS */
   { tab:"RETOS",       clave:"ingresosPortal",       titulo:"Alumno con más ingresos al portal de retos", dibujar:tIngresos },
@@ -317,6 +317,26 @@ function alDetalle(k){
     ${lista.length ? `<table class="tabla-det"><thead><tr><th>Día</th><th>Fecha y hora</th><th>Dojo</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}</div>`;
   document.body.appendChild(m);
 }
+// Tiempo transcurrido desde una fecha "aaaa-mm-dd" hasta hoy, en años, meses y días
+function antiguedad(f){
+  const q = String(f || "").split("-").map(Number);
+  if(q.length < 3 || q.some(isNaN)) return "";
+  const h = new Date(), hy = h.getFullYear(), hm = h.getMonth(), hd = h.getDate();
+  let meses = (hy - q[0]) * 12 + (hm - (q[1] - 1));
+  if(hd < q[2]) meses--;
+  if(meses < 0) return "";
+  // Fecha de inicio + meses completos (el día se ajusta al largo del mes) y días restantes hasta hoy
+  const ty = q[0] + Math.floor((q[1] - 1 + meses) / 12), tm = (q[1] - 1 + meses) % 12;
+  const dia = Math.min(q[2], new Date(ty, tm + 1, 0).getDate());
+  const dias = Math.round((Date.UTC(hy, hm, hd) - Date.UTC(ty, tm, dia)) / 86400000);
+  const a = Math.floor(meses / 12), m = meses % 12, d = Math.max(0, dias);
+  const u = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+  const partes = [];
+  if(a) partes.push(u(a, "año", "años"));
+  if(m) partes.push(u(m, "mes", "meses"));
+  if(d || !partes.length) partes.push(u(d, "día", "días"));
+  return partes.length < 2 ? partes[0] : partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1];
+}
 function alMostrar(){
   const cont = $("alResultado");
   const a = AL_SEL;
@@ -326,7 +346,7 @@ function alMostrar(){
   const etq = `<span class="etq-est"><span class="pto ${a.activo ? "v" : "r"}" style="margin-right:6px"></span>${a.activo ? "ACTIVO" : "NO ACTIVO"}</span>`;
   const info = `<div class="info-al"><div>${etq}</div>`
     + `<div>Última asistencia: <b>${a.ultima ? esc(fmtH(a.ultima.dia) + " " + a.ultima.hora) : "sin registros"}</b></div>`
-    + (a.inscripcion ? `<div>Fecha de inscripción: <b>${esc(fmtH(a.inscripcion))}</b></div>` : "") + `</div>`;
+    + (a.inscripcion ? `<div>Fecha de inscripción: <b>${esc(fmtH(a.inscripcion))}</b>${antiguedad(a.inscripcion) ? `<br><span style="font-size:.8rem">Antigüedad: <b>${esc(antiguedad(a.inscripcion))}</b></span>` : ""}</div>` : "") + `</div>`;
   const cab = `<div style="margin:14px 0 4px"><b>${esc(a.nombre)}</b>${a.horario ? ` <span class="nota">· grupo ${esc(a.horario)}</span>` : ""}${a.primera ? ` <span class="nota">· primera asistencia: ${esc(fmtF(a.primera))}</span>` : ""}</div>`;
   if(a.sinGrupo){ cont.innerHTML = cab + info + `<div class="nota">Este alumno no tiene grupo asignado.</div>`; return; }
   if(a.sinHorario){ cont.innerHTML = cab + info + `<div class="nota">Sin horario configurado para su grupo.</div>`; return; }
@@ -372,7 +392,7 @@ function tGrupos(d, mods, errs){
   const panelAlumno = AL_DATOS
     ? `<div class="panel-alumno"><div class="subt">Por alumno</div><div class="buscador"><input type="text" id="busAlumno" placeholder="Escriba el nombre del alumno…" autocomplete="off" oninput="alBuscar()"></div><div id="busSug"></div><div id="alResultado"></div></div>`
     : `<div class="panel-alumno"><div class="subt">Por alumno</div><div class="error">No se pudo calcular: ${esc(errs.indiceAlumnos || "sin datos")}</div></div>`;
-  return panelAlumno + `<div class="subt" style="margin-top:22px">Por grupo</div><div class="pestanas">${botones}</div>` + d.meses.map(bloque).join("") +
+  return panelAlumno + `<div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--borde)"></div><div class="subt">Por grupo</div><div class="pestanas">${botones}</div>` + d.meses.map(bloque).join("") +
     `<div class="nota">Índice = asistencias de los alumnos del grupo ÷ (alumnos activos del grupo × clases impartidas). ★ = mayor índice. Cada asistencia se asigna al grupo según el dojo, día y hora en que se registró; las de alumnos de otros grupos se indican como visitantes y no entran al índice. Las asistencias fuera de horario (clases especiales) no cuentan.</div>`;
 }
 // Paleta de colores de la tarjeta FINANZAS
