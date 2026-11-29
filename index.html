@@ -515,11 +515,12 @@ function finDet(k, nombre){
   }).sort((a, b) => (a[0] || "9999") < (b[0] || "9999") ? -1 : (a[0] || "9999") > (b[0] || "9999") ? 1 : 0);
   const total = lista.reduce((t, r) => t + r[2], 0);
   const fmtF = f => f ? f.split("-").reverse().join("/") : "—";
-  const filas = lista.map(r => `<tr><td>${esc(fmtF(r[0]))}</td><td>${esc(r[1])}</td><td class="num">${dinero(r[2])}</td></tr>`).join("");
+  const conAlumno = k !== "gastos";
+  const filas = lista.map(r => `<tr><td>${esc(fmtF(r[0]))}</td>${conAlumno ? `<td>${esc(r[4] || "")}</td>` : ""}<td>${esc(r[1])}</td><td class="num">${dinero(r[2])}</td></tr>`).join("");
   evModal("finModal", `<div class="modal-cab"><b>${esc(nombre)}</b>
       <button type="button" class="pchip" onclick="document.getElementById('finModal').remove()">Cerrar</button></div>
     <div class="nota" style="margin:2px 0 8px">${FIN_NOMBRES[sel]} · ${lista.length} registro${lista.length === 1 ? "" : "s"} · Total ${dinero(total)}</div>
-    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Fecha</th><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}`, 70);
+    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Fecha</th>${conAlumno ? "<th>Alumno</th>" : ""}<th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}`, 70);
 }
 function finPeriodo(k, p){ FIN_PER[k] = p; $("fin-" + k).innerHTML = finCuerpo(k); }
 function finCaja(k, d){ FIN_D = d; FIN_PER[k] = "global"; return `<div id="fin-${k}">${finCuerpo(k)}</div>`; }
