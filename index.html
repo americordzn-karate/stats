@@ -492,10 +492,37 @@ function tFinGastos(d){ return finPartes(d).gastos; }
 let EV_DATOS = null, EV_SEL = null;
 function evEmoji(t){
   const x = alNorm(t);
+  if(/inter.?dojo/.test(x)) return "🥋";
+  if(x.indexOf("reunion") !== -1) return "👥";
+  if(x === "otro" || x === "otros") return "🥊";
   const tabla = [["torneo","🏆"],["competencia","🏆"],["campeonato","🏆"],["copa","🏆"],["exhib","🎭"],["demostr","🎭"],["seminario","📚"],["curso","📚"],["clinica","📚"],["taller","📚"],
     ["campamento","⛺"],["convivio","🎉"],["fiesta","🎉"],["posada","🎄"],["festival","🎊"],["viaje","🚌"],["examen","🥋"],["entrenamiento","💪"],["visita","🏫"],["reconoc","🎖️"],["nacional","🇲🇽"],["estatal","🏅"],["regional","🏅"]];
   for(const [k, e] of tabla) if(x.indexOf(k) !== -1) return e;
   return "📅";
+}
+function evModal(id, html, z){
+  const ant = document.getElementById(id); if(ant) ant.remove();
+  const m = document.createElement("div");
+  m.id = id; m.className = "modal-fondo"; if(z) m.style.zIndex = z;
+  m.onclick = e => { if(e.target === m) m.remove(); };
+  m.innerHTML = `<div class="modal-caja">${html}</div>`;
+  document.body.appendChild(m);
+}
+function evTipo(tipo){
+  const lista = ((EV_DATOS && EV_DATOS.catalogo) || []).map((e, i) => ({ e, i })).filter(x => x.e.tipo === tipo);
+  const filas = lista.map(x => `<tr><td>${esc(x.e.fecha)}</td><td>${esc(x.e.nombre)}</td><td>${esc(x.e.puntos)}</td>
+    <td class="c"><a href="#" class="enlace-det" title="Ver alumnos" onclick="evAlumnos(${x.i});return false">👥</a></td></tr>`).join("");
+  evModal("evModal1", `<div class="modal-cab"><b>${evEmoji(tipo)} ${esc(tipo)}</b>
+      <button type="button" class="pchip" onclick="document.getElementById('evModal1').remove()">Cerrar</button></div>
+    <div class="nota" style="margin:2px 0 8px">${lista.length} evento${lista.length === 1 ? "" : "s"}</div>
+    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Fecha</th><th>Evento</th><th>Puntos</th><th class="c">👥</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}`);
+}
+function evAlumnos(i){
+  const e = EV_DATOS.catalogo[i]; if(!e) return;
+  evModal("evModal2", `<div class="modal-cab"><b>${esc(e.nombre)}</b>
+      <button type="button" class="pchip" onclick="document.getElementById('evModal2').remove()">Cerrar</button></div>
+    <div class="nota" style="margin:2px 0 8px">${esc(e.fecha)} · ${e.alumnos.length} alumno${e.alumnos.length === 1 ? "" : "s"}</div>
+    ${e.alumnos.length ? `<table class="tabla-det"><thead><tr><th>Alumno</th></tr></thead><tbody>${e.alumnos.map(n => `<tr><td>${esc(n)}</td></tr>`).join("")}</tbody></table>` : `<div class="nota">Sin alumnos registrados.</div>`}`, 60);
 }
 function evBuscar(){
   const q = alNorm($("evBus").value).trim(), caja = $("evSug");
@@ -526,7 +553,7 @@ function tEventos(d){
   EV_DATOS = d; EV_SEL = null;
   const tiposCat = d.tipos.filter(t => t.cantidad > 0);
   const fichas = tiposCat.length ? `<div style="display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 16px">${tiposCat.map(t =>
-    `<div style="flex:1 1 110px;min-width:100px;text-align:center;background:#1e1e24;border:1px solid var(--borde);border-radius:12px;padding:14px 8px">
+    `<div class="ficha-ev" data-t="${esc(t.tipo)}" onclick="evTipo(this.dataset.t)" style="flex:1 1 110px;min-width:100px;text-align:center;background:#1e1e24;border:1px solid var(--borde);border-radius:12px;padding:14px 8px;cursor:pointer">
       <div style="font-size:2rem;line-height:1.1">${evEmoji(t.tipo)}</div>
       <div style="font-weight:700;font-size:1.5rem;color:#f5c518">${t.cantidad}</div>
       <div class="nota" style="margin:2px 0 0">${esc(t.tipo)}</div></div>`).join("")}</div>`
