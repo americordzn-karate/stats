@@ -90,6 +90,7 @@
   .tab-prin.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:700; }
   .modal-caja .tabla-det{ font-size:.78rem; }
   .modal-caja .tabla-det th, .modal-caja .tabla-det td{ padding:5px 4px; }
+  .tabla-det td.num, .tabla-det th.num{ text-align:right; white-space:nowrap; }
   .foto.clic{ cursor:pointer; }
   .tabla-det td.c, .tabla-det th.c{ text-align:center; }
   .pestanas{ display:flex; gap:8px; margin-bottom:14px; }
@@ -379,11 +380,12 @@ const sinAcentos = t => String(t || "").toLowerCase().normalize("NFD").replace(/
 const dineroCorto = n => "$" + Number(n).toLocaleString("es-MX", { maximumFractionDigits: 0 });
 
 // Gráfica circular por monto: items = [{nombre, monto, color}]
-function donaMonto(items, etiqueta){
+function donaMonto(items, etiqueta, kind){
   const total = items.reduce((t, x) => t + x.monto, 0);
   if(!items.length) return `<div class="nota">Sin registros.</div>`;
   const partes = items.map(x => ({ valor: x.monto, color: x.color,
-    texto: `${x.nombre}: ${(x.monto / total * 100).toFixed(1)}% · ${dinero(x.monto)}` }));
+    texto: kind ? `<a href="#" class="enlace-det" data-k="${kind}" data-n="${esc(x.nombre)}" onclick="finDet(this.dataset.k,this.dataset.n);return false">${esc(x.nombre)}: ${(x.monto / total * 100).toFixed(1)}% · ${dinero(x.monto)}</a>` : `${x.nombre}: ${(x.monto / total * 100).toFixed(1)}% · ${dinero(x.monto)}`,
+    html: !!kind }));
   return donaGen(partes, total, etiqueta, dineroCorto(total));
 }
 
@@ -471,7 +473,7 @@ function finPartes(d){
   const ms = d.metodos.filter(m => m.operaciones > 0);
   const circular = donaGen(
     d.metodos.map(m => ({ valor: m.operaciones, color: COLOR_METODO[m.nombre] || "#6b6b78",
-                          texto: `${m.nombre}: ${m.pct}% (${veces(m.operaciones, "operación", "operaciones")})` })),
+                          texto: `<a href="#" class="enlace-det" data-k="metodos" data-n="${esc(m.nombre)}" onclick="finDet(this.dataset.k,this.dataset.n);return false">${esc(m.nombre)}: ${m.pct}% (${veces(m.operaciones, "operación", "operaciones")})</a>`, html: true })),
     d.operaciones, "operaciones");
   const maxM = Math.max(1, ...ms.map(m => m.monto));
   const barras = ms.map(m => `<div class="hfila"><span class="anio largo">${esc(m.nombre)}</span>
@@ -482,8 +484,8 @@ function finPartes(d){
   return { meses: graficaFin(d.anios) + tablas + nota,
     metodos: `<div class="seccion">${circular}</div>
        <div class="seccion"><div class="subt">Dinero recibido por método de pago</div>${barras || `<div class="nota">Sin registros.</div>`}</div>`,
-    categorias: donaMonto(itemsConceptos(d.conceptos || []), "recibido"),
-    gastos: donaMonto((d.gastosCat || []).map(g => ({ nombre: g.nombre, monto: g.monto, color: COLOR_GASTO[g.nombre] || C_GRIS })), "gastado") };
+    categorias: donaMonto(itemsConceptos(d.conceptos || []), "recibido", "categorias"),
+    gastos: donaMonto((d.gastosCat || []).map(g => ({ nombre: g.nombre, monto: g.monto, color: COLOR_GASTO[g.nombre] || C_GRIS })), "gastado", "gastos") };
 }
 function tFinMeses(d){ return finPartes(d).meses; }
 let FIN_D = null; const FIN_PER = { metodos:"global", categorias:"global", gastos:"global" };
@@ -496,6 +498,28 @@ function finDatos(k){
 function finCuerpo(k){
   const botones = ["actual", "anterior", "global"].map(p => `<button type="button" class="pchip${FIN_PER[k] === p ? " activa" : ""}" onclick="finPeriodo('${k}','${p}')">${FIN_NOMBRES[p]}</button>`).join(" ");
   return `<div style="margin:0 0 10px">${botones}</div>${finDatos(k)}`;
+}
+function catMerch(nombre){
+  const t = sinAcentos(nombre);
+  return (t.indexOf("playera") !== -1 || t.indexOf("hoodie") !== -1 || t === "merch") ? "Merch" : nombre;
+}
+function finDet(k, nombre){
+  const det = (FIN_D && FIN_D.detalle) || { pagos: [], gastos: [] };
+  const sel = FIN_PER[k], pref = sel === "global" ? "" : ((FIN_D.prefijos || {})[sel] || "#");
+  const base = k === "gastos" ? det.gastos : det.pagos;
+  const lista = base.filter(r => {
+    if(pref && r[0].substring(0, 7) !== pref) return false;
+    if(k === "metodos") return r[3] === nombre;
+    if(k === "gastos") return r[3] === nombre;
+    return sinAcentos(catMerch(r[1])) === sinAcentos(nombre);
+  }).sort((a, b) => (a[0] || "9999") < (b[0] || "9999") ? -1 : (a[0] || "9999") > (b[0] || "9999") ? 1 : 0);
+  const total = lista.reduce((t, r) => t + r[2], 0);
+  const fmtF = f => f ? f.split("-").reverse().join("/") : "—";
+  const filas = lista.map(r => `<tr><td>${esc(fmtF(r[0]))}</td><td>${esc(r[1])}</td><td class="num">${dinero(r[2])}</td></tr>`).join("");
+  evModal("finModal", `<div class="modal-cab"><b>${esc(nombre)}</b>
+      <button type="button" class="pchip" onclick="document.getElementById('finModal').remove()">Cerrar</button></div>
+    <div class="nota" style="margin:2px 0 8px">${FIN_NOMBRES[sel]} · ${lista.length} registro${lista.length === 1 ? "" : "s"} · Total ${dinero(total)}</div>
+    ${lista.length ? `<table class="tabla-det"><thead><tr><th>Fecha</th><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${filas}</tbody></table>` : `<div class="nota">Sin registros.</div>`}`, 70);
 }
 function finPeriodo(k, p){ FIN_PER[k] = p; $("fin-" + k).innerHTML = finCuerpo(k); }
 function finCaja(k, d){ FIN_D = d; FIN_PER[k] = "global"; return `<div id="fin-${k}">${finCuerpo(k)}</div>`; }
