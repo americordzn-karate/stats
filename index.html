@@ -96,6 +96,11 @@
   .tabla-det td.num, .tabla-det th.num{ text-align:right; white-space:nowrap; }
   .foto.clic{ cursor:pointer; }
   .tabla-det td.c, .tabla-det th.c{ text-align:center; }
+  .pto{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:baseline; }
+  .pto.v{ background:#2fb457; } .pto.r{ background:#d4152f; }
+  .etq-est{ display:inline-flex; align-items:center; border:1px solid var(--borde); border-radius:12px; padding:2px 10px; font-size:.72rem; letter-spacing:.08em; font-weight:600; }
+  .info-al{ margin-top:10px; font-size:.85rem; }
+  .info-al div{ margin:4px 0; color:var(--suave); } .info-al b{ color:var(--texto); font-weight:600; }
   .pestanas{ display:flex; gap:8px; margin-bottom:14px; }
   .pestana{ background:#1e1e24; color:var(--suave); border:1px solid var(--borde); border-radius:8px; padding:7px 14px; font-size:.85rem; cursor:pointer; font-family:inherit; }
   .pestana.activa{ background:#f5c518; color:#111; border-color:#f5c518; font-weight:600; }
@@ -278,9 +283,10 @@ function alBuscar(){
   const caja = $("busSug");
   if(!q){ caja.innerHTML = ""; return; }
   const palabras = q.split(/\s+/);
-  const res = AL_DATOS.alumnos.filter(a => { const n = alNorm(a.nombre); return palabras.every(p => n.indexOf(p) !== -1); }).slice(0, 8);
+  const res = AL_DATOS.alumnos.filter(a => { const n = alNorm(a.nombre); return palabras.every(p => n.indexOf(p) !== -1); })
+    .sort((x, y) => (y.activo ? 1 : 0) - (x.activo ? 1 : 0)).slice(0, 8);
   caja.innerHTML = res.length
-    ? `<div class="sugerencias">${res.map(a => `<div data-id="${esc(a.id)}" onclick="alElegir(this.dataset.id)">${esc(a.nombre)}</div>`).join("")}</div>`
+    ? `<div class="sugerencias">${res.map(a => `<div data-id="${esc(a.id)}" onclick="alElegir(this.dataset.id)"><span class="pto ${a.activo ? "v" : "r"}"></span>${esc(a.nombre)}</div>`).join("")}</div>`
     : `<div class="nota">Sin coincidencias.</div>`;
 }
 function alElegir(id){
@@ -316,15 +322,20 @@ function alMostrar(){
   const a = AL_SEL;
   if(!a){ cont.innerHTML = ""; return; }
   const fmtF = f => f ? f.split("-").reverse().join("/") : "";
+  const fmtH = f => f ? f.split("-").reverse().join("/") : "";
+  const etq = `<span class="etq-est"><span class="pto ${a.activo ? "v" : "r"}" style="margin-right:6px"></span>${a.activo ? "ACTIVO" : "NO ACTIVO"}</span>`;
+  const info = `<div class="info-al"><div>${etq}</div>`
+    + `<div>Última asistencia: <b>${a.ultima ? esc(fmtH(a.ultima.dia) + " " + a.ultima.hora) : "sin registros"}</b></div>`
+    + (a.inscripcion ? `<div>Fecha de inscripción: <b>${esc(fmtH(a.inscripcion))}</b></div>` : "") + `</div>`;
   const cab = `<div style="margin:14px 0 4px"><b>${esc(a.nombre)}</b>${a.horario ? ` <span class="nota">· grupo ${esc(a.horario)}</span>` : ""}${a.primera ? ` <span class="nota">· primera asistencia: ${esc(fmtF(a.primera))}</span>` : ""}</div>`;
-  if(a.sinGrupo){ cont.innerHTML = cab + `<div class="nota">Este alumno no tiene grupo asignado.</div>`; return; }
-  if(a.sinHorario){ cont.innerHTML = cab + `<div class="nota">Sin horario configurado para su grupo.</div>`; return; }
-  if(a.sinAsistencias){ cont.innerHTML = cab + `<div class="nota">Este alumno aún no tiene asistencias registradas.</div>`; return; }
+  if(a.sinGrupo){ cont.innerHTML = cab + info + `<div class="nota">Este alumno no tiene grupo asignado.</div>`; return; }
+  if(a.sinHorario){ cont.innerHTML = cab + info + `<div class="nota">Sin horario configurado para su grupo.</div>`; return; }
+  if(a.sinAsistencias){ cont.innerHTML = cab + info + `<div class="nota">Este alumno aún no tiene asistencias registradas.</div>`; return; }
   const chips = AL_DATOS.periodos.map(p => `<button type="button" class="pchip${p.clave === AL_PER ? " activa" : ""}" onclick="alPeriodo('${p.clave}')">${esc(p.nombre)}</button>`).join(" ");
   const d = a.periodos[AL_PER];
   let cuerpo;
   if(!d || d.clases === 0){
-    cuerpo = `<div class="nota" style="margin-top:12px">Su grupo no tuvo clases en este periodo.</div>`;
+    cuerpo = info + `<div class="nota" style="margin-top:12px">Su grupo no tuvo clases en este periodo.</div>`;
   } else {
     const enl = (k, t, n) => `<a href="#" class="enlace-det" onclick="alDetalle('${k}');return false">${t}: ${n}</a>`;
     const partes = [
@@ -332,7 +343,7 @@ function alMostrar(){
       { valor:d.otro,   color:C_AMARILLO, texto:enl("otro", "Asistió en otro horario", d.otro), html:true },
       { valor:d.falta,  color:C_ROJO,     texto:enl("falta", "Faltó", d.falta), html:true }
     ];
-    cuerpo = donaGen(partes, d.clases, "índice", d.indice.toFixed(1) + "%");
+    cuerpo = donaGen(partes, d.clases, "índice", d.indice.toFixed(1) + "%", info);
   }
   const extra = d && d.adicionales ? `<div class="nota">Además registró <a href="#" class="enlace-det" style="color:${C_AMARILLO}" onclick="alDetalle('adicional');return false">${d.adicionales} asistencia${d.adicionales === 1 ? "" : "s"}</a> fuera de sus días asignados (no entran al índice).</div>` : "";
   cont.innerHTML = cab + `<div style="margin:8px 0">${chips}</div>` + cuerpo + extra
@@ -392,7 +403,7 @@ function donaMonto(items, etiqueta, kind){
 }
 
 // Gráfica circular genérica: partes = [{valor, color, texto}]
-function donaGen(partes, total, etiqueta, centro){
+function donaGen(partes, total, etiqueta, centro, extra){
   const R = 46, C = 2 * Math.PI * R;
   let acumulado = 0;
   const arcos = total > 0 ? partes.filter(p => p.valor > 0).map(p => {
@@ -409,7 +420,7 @@ function donaGen(partes, total, etiqueta, centro){
       <text class="centro${centro !== undefined ? " sm" : ""}" x="60" y="62">${centro !== undefined ? esc(centro) : total}</text>
       <text class="centro2" x="60" y="75">${esc(etiqueta)}</text>
     </svg>
-    <div class="leyenda">${leyenda}</div></div>`;
+    ${extra ? `<div><div class="leyenda">${leyenda}</div>${extra}</div>` : `<div class="leyenda">${leyenda}</div>`}</div>`;
 }
 
 function itemsConceptos(lista){
