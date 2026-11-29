@@ -486,9 +486,22 @@ function finPartes(d){
     gastos: donaMonto((d.gastosCat || []).map(g => ({ nombre: g.nombre, monto: g.monto, color: COLOR_GASTO[g.nombre] || C_GRIS })), "gastado") };
 }
 function tFinMeses(d){ return finPartes(d).meses; }
-function tFinMetodos(d){ return finPartes(d).metodos; }
-function tFinCategorias(d){ return finPartes(d).categorias; }
-function tFinGastos(d){ return finPartes(d).gastos; }
+let FIN_D = null; const FIN_PER = { metodos:"global", categorias:"global", gastos:"global" };
+const FIN_NOMBRES = { actual:"Mes actual", anterior:"Mes pasado", global:"Global" };
+function finDatos(k){
+  const sel = FIN_PER[k];
+  const base = (sel !== "global" && FIN_D.periodos && FIN_D.periodos[sel]) ? Object.assign({}, FIN_D, FIN_D.periodos[sel]) : FIN_D;
+  return finPartes(base)[k];
+}
+function finCuerpo(k){
+  const botones = ["actual", "anterior", "global"].map(p => `<button type="button" class="pchip${FIN_PER[k] === p ? " activa" : ""}" onclick="finPeriodo('${k}','${p}')">${FIN_NOMBRES[p]}</button>`).join(" ");
+  return `<div style="margin:0 0 10px">${botones}</div>${finDatos(k)}`;
+}
+function finPeriodo(k, p){ FIN_PER[k] = p; $("fin-" + k).innerHTML = finCuerpo(k); }
+function finCaja(k, d){ FIN_D = d; FIN_PER[k] = "global"; return `<div id="fin-${k}">${finCuerpo(k)}</div>`; }
+function tFinMetodos(d){ return finCaja("metodos", d); }
+function tFinCategorias(d){ return finCaja("categorias", d); }
+function tFinGastos(d){ return finCaja("gastos", d); }
 let EV_DATOS = null, EV_SEL = null;
 function evEmoji(t){
   const x = alNorm(t);
