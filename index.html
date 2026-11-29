@@ -13,7 +13,10 @@
   }
   *{ box-sizing:border-box; margin:0; padding:0; }
   body{ background:var(--fondo); color:var(--texto); font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif; min-height:100vh; }
-  header{ padding:28px 20px 8px; max-width:1100px; margin:0 auto; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  header{ padding:28px 20px 8px; max-width:1100px; margin:0 auto; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:nowrap; }
+  header > div:last-child{ flex-shrink:0; }
+  .btn-ico{ padding:7px 11px; font-size:1.15rem; line-height:1; }
+  .btn-ico.ico-on{ border-color:var(--acento); }
   h1{ font-size:1.5rem; letter-spacing:.14em; text-transform:uppercase; font-weight:600; }
   h1 span{ color:var(--acento); }
   .sub{ color:var(--suave); font-size:.85rem; margin-top:4px; }
@@ -146,9 +149,9 @@
     <div class="sub" id="generado"></div>
   </div>
   <div style="display:flex; gap:8px;">
-    <button id="btnHuellaCfg" class="oculto"></button>
-    <button id="btnActualizar">Actualizar</button>
-    <button id="btnSalir">Salir</button>
+    <button id="btnHuellaCfg" class="oculto btn-ico" title="Activar huella" aria-label="Activar huella">🖐️</button>
+    <button id="btnActualizar" class="btn-ico" title="Actualizar" aria-label="Actualizar">🔄</button>
+    <button id="btnSalir" class="btn-ico" title="Salir" aria-label="Salir">🚪</button>
   </div>
 </header>
 
@@ -354,12 +357,11 @@ function tGrupos(d, mods, errs){
       ${m.grupos.length ? filas : `<div class="nota">Sin asistencias en horario de clase este mes.</div>`}</div>`;
   };
   const nMes = d.meses.length;
-  const botones = d.meses.map((m, k) => `<button type="button" class="pestana${k ? "" : " activa"}" onclick="grupoPestana(this,${k})">${esc(m.etiqueta)}</button>`).join("")
-    + `<button type="button" class="pestana" onclick="grupoPestana(this,${nMes})">Por alumno</button>`;
+  const botones = d.meses.map((m, k) => `<button type="button" class="pestana${k ? "" : " activa"}" onclick="grupoPestana(this,${k})">${esc(m.etiqueta)}</button>`).join("");
   const panelAlumno = AL_DATOS
-    ? `<div class="panel-pestana" style="display:none"><div class="buscador"><input type="text" id="busAlumno" placeholder="Escriba el nombre del alumno…" autocomplete="off" oninput="alBuscar()"></div><div id="busSug"></div><div id="alResultado"></div></div>`
-    : `<div class="panel-pestana" style="display:none"><div class="error">No se pudo calcular: ${esc(errs.indiceAlumnos || "sin datos")}</div></div>`;
-  return `<div class="pestanas">${botones}</div>` + d.meses.map(bloque).join("") + panelAlumno +
+    ? `<div class="panel-alumno"><div class="subt">Por alumno</div><div class="buscador"><input type="text" id="busAlumno" placeholder="Escriba el nombre del alumno…" autocomplete="off" oninput="alBuscar()"></div><div id="busSug"></div><div id="alResultado"></div></div>`
+    : `<div class="panel-alumno"><div class="subt">Por alumno</div><div class="error">No se pudo calcular: ${esc(errs.indiceAlumnos || "sin datos")}</div></div>`;
+  return panelAlumno + `<div class="subt" style="margin-top:22px">Por grupo</div><div class="pestanas">${botones}</div>` + d.meses.map(bloque).join("") +
     `<div class="nota">Índice = asistencias de los alumnos del grupo ÷ (alumnos activos del grupo × clases impartidas). ★ = mayor índice. Cada asistencia se asigna al grupo según el dojo, día y hora en que se registró; las de alumnos de otros grupos se indican como visitantes y no entran al índice. Las asistencias fuera de horario (clases especiales) no cuentan.</div>`;
 }
 // Paleta de colores de la tarjeta FINANZAS
@@ -726,7 +728,10 @@ function bioRefrescarBotones(){
   $("btnHuella").classList.toggle("oculto", !hay);
   const cfg = $("btnHuellaCfg");
   cfg.classList.toggle("oculto", !bioSoportada());
-  cfg.textContent = bioLeer() ? "Quitar huella" : "Activar huella";
+  const act = !!bioLeer();
+  cfg.title = act ? "Quitar huella" : "Activar huella";
+  cfg.setAttribute("aria-label", cfg.title);
+  cfg.classList.toggle("ico-on", act);
 }
 
 async function bioActivar(){
