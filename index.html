@@ -187,6 +187,7 @@ const TARJETAS = [
   { tab:"ASISTENCIA",  clave:"indiceGrupos",         titulo:"Índice de asistencia",                       dibujar:tGrupos, ancha:true },
   { tab:"ASISTENCIA",  clave:"asistencias",          titulo:"Alumno con más asistencias",                 dibujar:tAsistencias },
   /* RETOS */
+  { tab:"RETOS",       clave:"ultimosIngresos",      titulo:"Últimos ingresos al portal de retos",        dibujar:tUltimos, ancha:true },
   { tab:"RETOS",       clave:"ingresosPortal",       titulo:"Alumno con más ingresos al portal de retos", dibujar:tIngresos },
   { tab:"RETOS",       clave:"horarioPortal",        titulo:"Horario con más ingresos al portal",         dibujar:tHorario },
   { tab:"RETOS",       clave:"diaPortal",            titulo:"INGRESOS AL PORTAL POR DÍA",                 dibujar:tDia },
@@ -632,6 +633,12 @@ function tEventos(d){
   return fichas + `<div class="subt">Historial de eventos por alumno</div>
     <div class="buscador"><input type="text" id="evBus" placeholder="Buscar alumno por nombre…" autocomplete="off" oninput="evBuscar()"></div>
     <div id="evSug"></div><div id="evRes"></div>`;
+}
+function tUltimos(d){
+  const lista = d.alumnos || [];
+  if(!lista.length) return `<div class="nota">Sin registros.</div>`;
+  const fmtF = f => f ? f.split("-").reverse().join("/") : "";
+  return lista.map(a => persona(a, `Último ingreso: <b class="acento">${esc(fmtF(a.dia))}${a.hora ? " " + esc(a.hora) : ""}</b>`, true)).join("");
 }
 function tHorario(d){
   if(!d.horas.length) return `<div class="nota">Sin registros.</div>`;
